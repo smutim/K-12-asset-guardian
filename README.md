@@ -10,6 +10,10 @@ A school technology asset-management and security telemetry platform for K-12 IT
 
 This branch extends the first security foundation with Google Workspace SSO, not a production certification. See the [Google Workspace SSO configuration and pilot guide](docs/google-workspace-sso.md). See [security architecture and deployment notes](docs/security-foundation.md) for supported behavior, setup, breaking changes, limitations and next milestones.
 
+## Dedicated local security pilot
+
+Use the [local sandbox guide](docs/local-pilot.md) for an isolated two-school environment, four generated identities, sample assets, a local test console and repeatable HTTP security checks. Google and all live integrations remain disabled in the local pilot.
+
 ## Quick start (fresh local development database only)
 
 From the repository root:
