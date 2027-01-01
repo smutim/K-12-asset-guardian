@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import bcrypt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from sqlalchemy.orm import Session
@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .database import get_db
 from .models import User
+from .sso_security import lookup_session, password_allowed, verify_csrf
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 
 def hash_password(password: str) -> str:
@@ -57,11 +58,22 @@ def unauthorized() -> HTTPException:
                          headers={"WWW-Authenticate": "Bearer"})
 
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
-    user_id = decode_access_token(token)
-    user = db.get(User, user_id) if user_id else None
-    if not user or not user.is_active:
+def get_current_user(request: Request, response: Response, token: str | None = Depends(oauth2_scheme),
+                     db: Session = Depends(get_db)) -> User:
+    response.headers["Cache-Control"] = "no-store"
+    # An explicit Authorization header must never fall back to browser cookies.
+    if request.headers.get("authorization") is not None:
+        user_id = decode_access_token(token) if token else None
+        user = db.get(User, user_id) if user_id else None
+        if not user or not user.is_active or not password_allowed(db, user.school_id):
+            raise unauthorized()
+        return user
+    browser = lookup_session(request, db)
+    if not browser:
         raise unauthorized()
+    user, _, raw = browser
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        verify_csrf(request, raw, request.headers.get("x-csrf-token"))
     return user
 
 

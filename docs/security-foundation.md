@@ -1,5 +1,7 @@
 # Security foundation: milestone 1
 
+> Milestone 2 extends this design with [Google Workspace SSO, school approvals and browser sessions](google-workspace-sso.md). This document describes the Phase 1 baseline; the SSO guide supersedes its local-only identity assumptions.
+
 ## Trust boundaries
 
 The **school** is the tenant boundary in this milestone, not a district or MSP account. Each local user belongs to exactly one school. The authentication dependency verifies the bearer token and loads the active user and current permissions from the database. Callers cannot select their tenant by changing a request field.
@@ -73,7 +75,7 @@ Integration tests use two synthetic schools, temporary SQLite and mocked Google 
 
 ## Next milestones
 
-1. **Identity:** OIDC authorization-code flow with PKCE or a reviewed BFF session architecture; validate issuer, audience, nonce, signature and tenant-specific provider configuration. Use Google Workspace and Microsoft Entra ID, enforce MFA at the provider, provision only approved identity memberships, implement logout/revocation, account recovery and rate limiting.
+1. **Identity:** Google Workspace OIDC and server-side sessions, school approvals and logout/revocation are implemented in milestone 2, pending live acceptance testing. Microsoft Entra ID, verified MFA policy, account recovery, lifecycle automation and rate limiting remain follow-on work.
 2. **Tenancy:** districts, schools, MSP organizations and explicit memberships; least-privilege roles (platform operator, district admin, school admin, technician, auditor) and authorization tests for every resource.
 3. **Auditability:** immutable off-host audit export, security-event monitoring, retention settings, reports, asset lifecycle tracking and evidence exports.
 4. **Launch readiness:** migration and backup/restore, secret management, TLS/reverse proxy, dependency review, production database testing, privacy/contract review and independent security validation.
