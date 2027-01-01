@@ -1,4 +1,5 @@
 import os
+import json
 from datetime import datetime
 from sqlalchemy.orm import Session
 
@@ -6,6 +7,7 @@ from google.oauth2 import service_account
 from googleapiclient.discovery import build
 
 from ..models import Device
+from ..audit import record
 from ..models_ext import ExternalDeviceId, Event
 
 
@@ -53,7 +55,8 @@ def _parse_rfc3339(dt_str: str | None) -> datetime | None:
 def sync_chromebooks_for_customer(
     db: Session,
     school_id: int,
-    customer_id: str = "my_customer",
+    customer_id: str,
+    actor_id: int,
     page_size: int = 200,
 ) -> dict:
     """
@@ -107,6 +110,7 @@ def sync_chromebooks_for_customer(
                     assigned_to="",
                     status="online" if last_seen else "unknown",
                     last_seen=last_seen,
+                    is_online=bool(last_seen),
                 )
                 db.add(device)
                 db.flush()  # get device.id
@@ -116,12 +120,15 @@ def sync_chromebooks_for_customer(
                 if last_seen:
                     device.last_seen = last_seen
                     device.status = "online"
+                    device.is_online = True
 
             # Store external mapping
             if google_device_id:
                 existing = (
                     db.query(ExternalDeviceId)
+                    .join(Device, Device.id == ExternalDeviceId.device_id)
                     .filter(
+                        Device.school_id == school_id,
                         ExternalDeviceId.source == "google",
                         ExternalDeviceId.external_id == google_device_id,
                     )
@@ -136,6 +143,9 @@ def sync_chromebooks_for_customer(
                         )
                     )
 
+            record(db, school_id=school_id, actor_id=actor_id, action="device.synced",
+                   resource_type="device", resource_id=device.id)
+
             # Store normalized event
             db.add(
                 Event(
@@ -145,7 +155,7 @@ def sync_chromebooks_for_customer(
                     severity="info",
                     source="google",
                     message=f"Synced Chromebook {asset_tag}",
-                    payload={
+                    payload=json.dumps({
                         "serial": serial,
                         "asset_tag": asset_tag,
                         "model": model,
@@ -153,7 +163,7 @@ def sync_chromebooks_for_customer(
                         "org_unit": org_unit,
                         "google_device_id": google_device_id,
                         "lastSync": last_sync_raw,
-                    },
+                    }),
                 )
             )
 

@@ -8,7 +8,7 @@ from .alerts import create_alert
 def get_rules(db: Session, school_id: int) -> list[PolicyRule]:
     return (
         db.query(PolicyRule)
-        .filter(PolicyRule.school_id == school_id, PolicyRule.enabled == True)  # noqa: E712
+        .filter(PolicyRule.school_id == school_id, PolicyRule.is_active.is_(True))  # noqa: E712
         .all()
     )
 
