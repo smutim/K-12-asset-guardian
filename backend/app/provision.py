@@ -8,6 +8,7 @@ from .api_keys import generate_key, digest_key
 from .audit import record
 from .database import initialize_schema, SessionLocal
 from .models import School, User, SchoolApiKey
+from .google_provision import configure_school, approve_user, revoke_user
 
 
 def main():
@@ -25,11 +26,35 @@ def main():
     revoke = sub.add_parser("revoke-key")
     revoke.add_argument("--school-id", required=True, type=int)
     revoke.add_argument("--key-id", required=True, type=int)
+    google_config = sub.add_parser("google-configure", help="Configure the verified Workspace domain")
+    google_config.add_argument("--school-id", required=True, type=int)
+    google_config.add_argument("--domain", required=True)
+    google_config.add_argument("--allow-local-passwords", action="store_true",
+                               help="Explicit temporary pilot/recovery exception")
+    google_config.add_argument("--disable", action="store_true")
+    google_approve = sub.add_parser("google-approve", help="Approve an existing account or provision a Google-only user")
+    google_approve.add_argument("--school-id", required=True, type=int)
+    google_approve.add_argument("--email", required=True)
+    google_approve.add_argument("--subject", help="Optional trusted, verified Google OIDC subject; never changes an existing binding")
+    google_approve.add_argument("--admin", action="store_true", help="Administrator for a NEW account only")
+    google_revoke = sub.add_parser("google-revoke", help="Revoke a user's Workspace approval and browser sessions")
+    google_revoke.add_argument("--school-id", required=True, type=int)
+    google_revoke.add_argument("--user-id", required=True, type=int)
     args = parser.parse_args()
     initialize_schema()
     try:
         with SessionLocal.begin() as db:
-            if args.command in {"school", "admin"}:
+            if args.command == "google-configure":
+                config = configure_school(db, args.school_id, args.domain,
+                                          require_sso=not args.allow_local_passwords, enabled=not args.disable)
+                result = f"School ID {config.school_id}: Workspace configured; SSO required={config.require_sso}; enabled={config.enabled}"
+            elif args.command == "google-approve":
+                user = approve_user(db, args.school_id, args.email, subject=args.subject, admin=args.admin)
+                result = f"School ID {user.school_id}; approved user ID {user.id}"
+            elif args.command == "google-revoke":
+                revoke_user(db, args.school_id, args.user_id)
+                result = "Workspace approval revoked; active browser sessions removed"
+            elif args.command in {"school", "admin"}:
                 email = str(TypeAdapter(EmailStr).validate_python(args.email)).casefold()
                 password = getpass("Administrator password: ")
                 if password != getpass("Confirm password: "):
@@ -73,7 +98,7 @@ def main():
                     result = "Key revoked"
         print(result)
     except (IntegrityError, ValueError):
-        raise SystemExit("Provisioning failed: check input, password requirements and duplicates.") from None
+        raise SystemExit("Provisioning failed: review school, identity approval, input and duplicate constraints.") from None
 
 
 if __name__ == "__main__":

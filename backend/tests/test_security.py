@@ -1,7 +1,6 @@
 """Integration tests using a disposable SQLite database and synthetic accounts."""
 import os
 import secrets
-import tempfile
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
@@ -10,11 +9,6 @@ import pytest
 from fastapi.testclient import TestClient
 from jose import jwt
 
-_db_dir = tempfile.TemporaryDirectory()
-os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_db_dir.name, "test.db"))
-os.environ["JWT_SECRET"] = secrets.token_hex(32)
-os.environ.pop("GOOGLE_SCHOOL_ID", None)
-os.environ.pop("GOOGLE_CUSTOMER_ID", None)
 
 from app.main import app
 from app.auth import hash_password, create_access_token

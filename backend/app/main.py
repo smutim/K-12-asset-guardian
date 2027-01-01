@@ -11,7 +11,8 @@ from .schemas import UserCreate, UserOut, TokenOut
 from .auth import hash_password, verify_password, create_access_token, get_current_user, require_admin, unauthorized
 from .audit import record
 from .alerts import offline_sweep
-from .routers import schools, devices, alerts, ingest, goguardian, audit
+from .routers import schools, devices, alerts, ingest, goguardian, audit, google_sso
+from .sso_security import password_allowed
 from .connectors.google_chrome import sync_chromebooks_for_customer
 
 app = FastAPI(title=settings.app_name)
@@ -28,7 +29,7 @@ async def validation_error(request: Request, exc: RequestValidationError):
     ]})
 
 
-for router in (schools, devices, alerts, ingest, goguardian, audit):
+for router in (schools, devices, alerts, ingest, goguardian, audit, google_sso):
     app.include_router(router.router)
 
 
@@ -80,7 +81,8 @@ def deactivate_user(user_id: int, db: Session = Depends(get_db), admin: User = D
 @app.post("/auth/login", response_model=TokenOut)
 def login(response: Response, form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == form.username.strip().casefold()).first()
-    if not user or not user.is_active or not verify_password(form.password, user.hashed_password):
+    if (not user or not user.is_active or not password_allowed(db, user.school_id)
+            or not verify_password(form.password, user.hashed_password)):
         raise unauthorized()
     record(db, school_id=user.school_id, actor_id=user.id, action="auth.login",
            resource_type="user", resource_id=user.id)
