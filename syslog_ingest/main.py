@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import json
+import hmac
 import os
 import socket
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import JSONResponse
 
 from sonicwall_parser import parse_sonicwall_line
@@ -44,6 +45,13 @@ async def ingest_sonicwall(request: Request) -> JSONResponse:
       - JSON: {"message": "..."} or {"messages": ["...", "..."]}
     Returns normalized events.
     """
+    expected = os.getenv("SYSLOG_INGEST_TOKEN", "")
+    supplied = request.headers.get("x-api-key", "")
+    customer_id = os.getenv("CUSTOMER_ID")
+    if len(expected) < 32 or not customer_id:
+        raise HTTPException(status_code=503, detail="Ingest service is not configured")
+    if not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="Invalid API key")
     content_type = request.headers.get("content-type", "")
 
     raw_lines: list[str] = []
@@ -67,7 +75,6 @@ async def ingest_sonicwall(request: Request) -> JSONResponse:
         raw_lines = [ln for ln in text.splitlines() if ln.strip()]
 
     host = socket.gethostname()
-    customer_id = request.headers.get("x-customer-id") or os.getenv("CUSTOMER_ID")
 
     events: list[Dict[str, Any]] = []
     for line in raw_lines:

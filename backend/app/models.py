@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -18,6 +18,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
 
+    school_id: Mapped[int] = mapped_column(ForeignKey("schools.id"), nullable=False, index=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
 
@@ -72,6 +73,10 @@ class Device(Base):
     serial_number: Mapped[Optional[str]] = mapped_column(String(128), index=True, nullable=True)
     device_name: Mapped[Optional[str]] = mapped_column(String(255), index=True, nullable=True)
 
+    device_type: Mapped[str] = mapped_column(String(50), default="Chromebook", nullable=False)
+    assigned_to: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    battery_percent: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
     # State / health
     status: Mapped[Optional[str]] = mapped_column(String(50), index=True, nullable=True)  # e.g. active, lost, retired
     is_online: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -112,7 +117,10 @@ class Alert(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
 
-    device_id: Mapped[int] = mapped_column(Integer, ForeignKey("devices.id"), nullable=False, index=True)
+    school_id: Mapped[int] = mapped_column(ForeignKey("schools.id"), nullable=False, index=True)
+    device_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("devices.id"), nullable=True, index=True)
+    alert_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    acknowledged: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     # Alert details
     severity: Mapped[str] = mapped_column(String(20), index=True, nullable=False)  # e.g. low/medium/high
@@ -139,7 +147,7 @@ class SchoolApiKey(Base):
 
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
 
-    # Store only hashed keys in production; for now keep as plain string if you must.
+    # SHA-256 digest of a randomly generated, high-entropy API key. Never store the raw key.
     key: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
 
     label: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
@@ -205,6 +213,8 @@ class Event(Base):
     source: Mapped[str] = mapped_column(String(50), index=True, nullable=False)  # goguardian, google_chrome, manual
     event_type: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
 
+    severity: Mapped[str] = mapped_column(String(20), default="info", nullable=False)
+    message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     payload: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
@@ -222,7 +232,11 @@ class PolicyRule(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
 
-    name: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    school_id: Mapped[int] = mapped_column(ForeignKey("schools.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
+    rule_type: Mapped[str] = mapped_column(String(50), default="deny_domain", nullable=False)
+    params: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    severity: Mapped[str] = mapped_column(String(20), default="medium", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     # Matching logic
@@ -234,3 +248,17 @@ class PolicyRule(Base):
     action: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AuditRecord(Base):
+    """Application-level history; no mutation endpoints are exposed."""
+    __tablename__ = "audit_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    school_id: Mapped[int] = mapped_column(ForeignKey("schools.id"), nullable=False, index=True)
+    actor_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    action: Mapped[str] = mapped_column(String(80), nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    resource_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False, index=True)

@@ -5,6 +5,7 @@ from ..database import get_db
 from ..models import Alert
 from ..schemas import AlertOut
 from ..auth import get_current_user
+from ..audit import record
 
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
@@ -33,7 +34,10 @@ def acknowledge_alert(
     if not alert or alert.school_id != user.school_id:
         raise HTTPException(status_code=404, detail="Alert not found")
 
-    alert.acknowledged = True
+    if not alert.acknowledged:
+        alert.acknowledged = True
+        record(db, school_id=user.school_id, actor_id=user.id, action="alert.acknowledged",
+               resource_type="alert", resource_id=alert.id)
     db.commit()
     db.refresh(alert)
     return alert
