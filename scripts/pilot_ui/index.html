@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K-12 Asset Guardian | Local pilot</title><link rel="stylesheet" href="/__pilot/console.css"></head>
+<body><header class="top"><div class="brand"><span class="brand-mark">AG</span><div><strong>K-12 Asset Guardian</strong><span class="sub">Security &amp; asset management pilot</span></div></div><span class="environment"><i></i> Local sandbox</span></header>
+<main>
+<section class="intro"><div><p class="eyebrow">ISOLATED TEST ENVIRONMENT</p><h1>Test school access</h1><p>Explore the platform as an administrator or technician. All accounts and asset records are fictional.</p></div><a class="docs" href="/docs">API explorer ↗</a></section>
+<div class="layout">
+<aside class="panel login-panel">
+<h2>Demo sign-in</h2><p class="muted">Retrieve generated demo passwords using the pilot credentials command in your terminal.</p>
+<form id="login-form"><label for="email">Test account</label><select id="email" required></select><label for="password">Demo password</label><input type="password" id="password" required autocomplete="off"><button type="submit" id="login">Sign in</button></form>
+<div id="account" hidden><div id="identity"></div><button class="outline" id="logout">Clear local session</button></div>
+<p id="message" role="status" class="status" aria-live="polite"></p>
+<hr><h3>Integration status</h3><div class="integration"><span>Google Workspace SSO</span><span class="pill neutral">Disabled</span></div><div class="integration"><span>Live device sync</span><span class="pill neutral">Disabled</span></div><div class="integration"><span>Email delivery</span><span class="pill neutral">Disabled</span></div>
+</aside>
+<section class="workspace"><section id="empty" class="panel empty"><h2>Your school's inventory</h2><p class="muted">Sign in using one of the four generated accounts to see the actual seeded inventory, alerts and applicable audit records.</p><div id="fixture-schools" class="fixture-grid"></div></section>
+<div id="authenticated" hidden><div class="toolbar"><div><p class="eyebrow" id="role">SCHOOL ACCOUNT</p><h2 id="school-name"></h2></div><button class="outline" id="refresh">Refresh</button></div>
+<div class="metrics"><div class="panel metric"><span>Devices</span><strong id="device-count">—</strong></div><div class="panel metric"><span>Online</span><strong id="online-count">—</strong></div><div class="panel metric"><span>Open alerts</span><strong id="alert-count">—</strong></div></div>
+<section class="panel"><div class="section-head"><h3>Device inventory</h3><span class="muted">Assigned school only</span></div><div class="table-wrap"><table><thead><tr><th>Asset tag</th><th>Type</th><th>Status</th><th>Battery</th></tr></thead><tbody id="devices"></tbody></table></div></section>
+<section class="panel access"><div><h3>Tenant isolation check</h3><p class="muted">Try viewing a synthetic asset from the other school. The API should deny the request.</p></div><button id="probe" class="outline">Run access check</button><p id="probe-result" role="status"></p></section>
+<section class="panel"><h3>School alerts</h3><ul id="alerts" class="items"></ul></section>
+<section class="panel"><h3>Audit history</h3><ul id="audit" class="items"></ul></section></div></section>
+</div><footer>Local pilot only • No live school data or Google credentials • Sign-in tokens are held in memory, not browser storage.</footer>
+</main><script src="/__pilot/console.js" defer></script></body></html>
